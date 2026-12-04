@@ -87,10 +87,17 @@ jobs:
       - name: Decode and check signing keystore
         if: env.RELEASE_KEYSTORE_BASE64 != ''
         run: |
-          clean() { local v="${1#*_PASSWORD=}"; v="${v#RELEASE_KEY_ALIAS=}"; printf '%s' "$v" | tr -d ' \t\r\n"'"'"; }
-          STORE_PW=$(clean "$RELEASE_STORE_PASSWORD")
-          KEY_PW=$(clean "$RELEASE_KEY_PASSWORD")
-          ALIAS=$(clean "$RELEASE_KEY_ALIAS")
+          # pick NAME VALUE: if VALUE is the whole passwords.txt (or has a "NAME=..." line),
+          # use the text after "NAME="; otherwise use VALUE itself.
+          pick() {
+            local line
+            line=$(printf '%s\n' "$2" | tr -d '\r' | grep -m1 -E "^[[:space:]\"']*$1=" || true)
+            if [ -n "$line" ]; then line="${line#*$1=}"; else line="$2"; fi
+            printf '%s' "$line" | tr -d ' \t\r\n"'"'"
+          }
+          STORE_PW=$(pick RELEASE_STORE_PASSWORD "$RELEASE_STORE_PASSWORD")
+          KEY_PW=$(pick RELEASE_KEY_PASSWORD "$RELEASE_KEY_PASSWORD")
+          ALIAS=$(pick RELEASE_KEY_ALIAS "$RELEASE_KEY_ALIAS")
           echo "::add-mask::$STORE_PW"
           echo "::add-mask::$KEY_PW"
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | sed '/^-----/d; s/^RELEASE_KEYSTORE_BASE64=//' | tr -d ' \t\r\n"' \
