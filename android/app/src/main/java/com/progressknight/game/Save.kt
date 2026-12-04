@@ -35,6 +35,8 @@ data class SaveData(
     val autoPromote: Boolean = false,
     val autoLearn: Boolean = false,
     val skippedSkills: Set<String> = emptySet(),
+    /** Wall-clock time (epoch ms) of this save; used for offline progress. 0 = unknown. */
+    val lastSeen: Long = 0,
 )
 
 private val json = Json {
@@ -42,7 +44,8 @@ private val json = Json {
     encodeDefaults = true
 }
 
-fun Game.toSave() = SaveData(
+fun Game.toSave(lastSeen: Long = 0) = SaveData(
+    lastSeen = lastSeen,
     coins = coins,
     days = days,
     evil = evil,

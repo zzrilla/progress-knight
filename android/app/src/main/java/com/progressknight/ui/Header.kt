@@ -91,26 +91,14 @@ fun StatusHeader(
                 )
             }
 
-            // Coins, net income and stats
+            // Coins and stats
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    CoinText(ui.coins, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
-                    val net = ui.income - ui.expense
-                    val netColor = when {
-                        net > 0 -> accents.positive
-                        net < 0 -> accents.negative
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (net >= 0) "+" else "−",
-                            color = netColor,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        CoinText(kotlin.math.abs(net), MaterialTheme.typography.bodySmall, suffix = " net /day")
-                    }
-                }
+                CoinText(
+                    ui.coins,
+                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    Modifier.weight(1f),
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Stat(Icons.Rounded.SentimentSatisfied, String.format(Locale.US, "%.1f", ui.happiness), accents.happiness)
                     if (ui.evilUnlocked) {
@@ -125,6 +113,25 @@ fun StatusHeader(
                         )
                     }
                 }
+            }
+
+            // Income / expenses / net per day
+            Spacer(Modifier.height(10.dp))
+            val net = ui.income - ui.expense
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Flow("Income /day", ui.income, "+", accents.positive, Modifier.weight(1f))
+                Flow("Expenses /day", ui.expense, "−", accents.negative, Modifier.weight(1f))
+                Flow(
+                    "Net /day",
+                    kotlin.math.abs(net),
+                    if (net >= 0) "+" else "−",
+                    when {
+                        net > 0 -> accents.positive
+                        net < 0 -> accents.negative
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    Modifier.weight(1f),
+                )
             }
 
             // Current job / skill
@@ -157,6 +164,23 @@ private fun Stat(icon: ImageVector, value: String, color: Color, onClick: (() ->
         Icon(icon, null, Modifier.size(14.dp), tint = color)
         Spacer(Modifier.width(4.dp))
         Text(value, style = MaterialTheme.typography.labelMedium.merge(Numeric), color = color)
+    }
+}
+
+@Composable
+private fun Flow(label: String, coins: Double, sign: String, signColor: Color, modifier: Modifier) {
+    Column(modifier) {
+        Text(
+            label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(sign, color = signColor, style = MaterialTheme.typography.bodyMedium)
+            CoinText(coins, MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

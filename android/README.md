@@ -2,9 +2,9 @@
 
 A native Android version of Progress Knight, written in Kotlin with Jetpack Compose and Material 3.
 
-| Jobs | Skills | Shop | Light theme |
-|---|---|---|---|
-| ![](docs/jobs-dark.png) | ![](docs/skills-dark.png) | ![](docs/shop-dark.png) | ![](docs/jobs-light.png) |
+| Jobs | Skills | Shop | Welcome back | Light theme |
+|---|---|---|---|---|
+| ![](docs/jobs-dark.png) | ![](docs/skills-dark.png) | ![](docs/shop-dark.png) | ![](docs/offline-dark.png) | ![](docs/jobs-light.png) |
 
 ## What's in it
 
@@ -16,11 +16,15 @@ A native Android version of Progress Knight, written in Kotlin with Jetpack Comp
   Android backup and device-to-device transfer.
 - **Export / import.** Settings → Export copies a save string to the clipboard. Import accepts
   strings from this app **and from the web version's export box**, so you can carry a run over.
-- **Mobile UI.** Status header with lifespan bar, coins and multipliers; bottom navigation;
+- **Offline progress.** Time keeps passing while the app is closed, at the normal game speed
+  (up to 24 hours per absence). When you come back, a 🤗 summary shows the time lived, coins
+  earned, levels gained and anything newly unlocked. A paused game stays paused.
+- **Mobile UI.** Status header with lifespan bar, coins, income / expenses / net per day and
+  multipliers; bottom navigation;
   cards with category-coloured progress bars; level-up pulse; tap a job or skill to work on it,
   long-press for its description. Dark and light themes, plus an optional "keep screen awake".
-
-Like the web version, the game only advances while it is open (there is no offline progress).
+- **IBM Plex type.** Plex Sans for the interface, Plex Serif for headings and the amulet story,
+  Plex Mono for save strings (SIL Open Font License, see `licenses/`).
 
 ## Build
 
@@ -66,6 +70,7 @@ app/src/main/java/com/progressknight/
   game/Game.kt     the simulation (pure Kotlin, unit-testable)
   game/Save.kt     save format, web-save import, atomic file storage
   game/Format.kt   number and coin formatting
+  game/Offline.kt  offline catch-up and the welcome-back report
   ui/              Compose screens, theme, view model (20 ticks/s game loop)
 scripts/parity.js  runs the reference playthrough against the web game
 ```

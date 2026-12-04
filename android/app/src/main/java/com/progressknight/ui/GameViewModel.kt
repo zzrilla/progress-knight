@@ -6,10 +6,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.progressknight.game.Game
 import com.progressknight.game.GameContent
+import com.progressknight.game.Offline
+import com.progressknight.game.OfflineReport
 import com.progressknight.game.SaveCodec
 import com.progressknight.game.SaveStore
 import com.progressknight.game.toGame
 import com.progressknight.game.toSave
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -24,7 +28,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SaveStore(app.filesDir)
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    private var game: Game = store.load()?.toGame() ?: Game()
+    private val loaded = store.load()
+    private var game: Game = loaded?.toGame() ?: Game()
+
+    /** When the game last ran (epoch ms); the gap until the next start is offline time. */
+    private var lastSeen: Long = loaded?.lastSeen?.takeIf { it > 0 } ?: System.currentTimeMillis()
 
     private val _ui = MutableStateFlow(game.snapshot())
     val ui: StateFlow<GameUi> = _ui.asStateFlow()
@@ -41,12 +49,20 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val _rebirths = MutableStateFlow(0)
     val rebirths: StateFlow<Int> = _rebirths.asStateFlow()
 
+    private val _offline = MutableStateFlow<OfflineReport?>(null)
+    /** Summary of progress made while the app was closed, shown once then dismissed. */
+    val offline: StateFlow<OfflineReport?> = _offline.asStateFlow()
+
+    private val _catchingUp = MutableStateFlow(false)
+    val catchingUp: StateFlow<Boolean> = _catchingUp.asStateFlow()
+
     private var loop: Job? = null
 
-    /** Runs the simulation while the app is visible (the web version also only runs while open). */
+    /** Catches up on offline time, then runs the simulation while the app is visible. */
     fun start() {
         if (loop?.isActive == true) return
         loop = viewModelScope.launch {
+            catchUp()
             val frameMs = 1000L / GameContent.UPDATES_PER_SECOND
             var ticks = 0
             var next = System.currentTimeMillis()
@@ -64,7 +80,37 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     fun stop() {
         loop?.cancel()
         loop = null
-        save()
+        if (!_catchingUp.value) save()
+    }
+
+    fun dismissOffline() {
+        _offline.value = null
+    }
+
+    /**
+     * Simulates the time since [lastSeen] on a copy of the game, off the main thread, then
+     * swaps it in. If the app is closed mid-way nothing is applied and the next start retries.
+     */
+    private suspend fun catchUp() {
+        val now = System.currentTimeMillis()
+        val away = (now - lastSeen) / 1000
+        if (away < 5 || game.paused) {
+            lastSeen = now
+            return
+        }
+        _catchingUp.value = true
+        try {
+            val copy = game.toSave().toGame()
+            val report = withContext(Dispatchers.Default) { Offline.simulate(copy, away) }
+            game = copy
+            lastSeen = now
+            publish()
+            save()
+            val changed = report.levelUps.isNotEmpty() || report.coinsAfter != report.coinsBefore || report.died
+            if (away >= Offline.SUMMARY_AFTER_SECONDS && changed) _offline.value = report
+        } finally {
+            _catchingUp.value = false
+        }
     }
 
     private fun publish() {
@@ -72,10 +118,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun save() {
-        runCatching { store.write(game.toSave()) }
+        lastSeen = System.currentTimeMillis()
+        runCatching { store.write(game.toSave(lastSeen)) }
     }
 
     private inline fun act(block: Game.() -> Unit) {
+        if (_catchingUp.value) return
         game.block()
         publish()
     }
@@ -100,10 +148,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         save()
     }
 
-    fun exportSave(): String = SaveCodec.export(game.toSave())
+    fun exportSave(): String = SaveCodec.export(game.toSave(System.currentTimeMillis()))
 
     /** Returns true when the text was a valid save and has been loaded. */
     fun importSave(text: String): Boolean {
+        if (_catchingUp.value) return false
         val save = runCatching { SaveCodec.import(text) }.getOrNull() ?: return false
         game = save.toGame()
         publish()
@@ -112,6 +161,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun hardReset() {
+        if (_catchingUp.value) return
         store.delete()
         game = Game()
         publish()
@@ -130,6 +180,6 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        save()
+        if (!_catchingUp.value) save()
     }
 }

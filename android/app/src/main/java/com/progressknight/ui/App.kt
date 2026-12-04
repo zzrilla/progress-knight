@@ -45,6 +45,8 @@ fun ProgressKnightApp(vm: GameViewModel) {
     val theme by vm.theme.collectAsStateWithLifecycle()
     val keepScreenOn by vm.keepScreenOn.collectAsStateWithLifecycle()
     val rebirths by vm.rebirths.collectAsStateWithLifecycle()
+    val offline by vm.offline.collectAsStateWithLifecycle()
+    val catchingUp by vm.catchingUp.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Jobs) }
 
     LaunchedEffect(rebirths) { if (rebirths > 0) tab = Tab.Jobs }
@@ -123,4 +125,7 @@ fun ProgressKnightApp(vm: GameViewModel) {
             }
         }
     }
+
+    if (catchingUp) CatchingUp()
+    offline?.let { OfflineSummary(it, onDismiss = vm::dismissOffline) }
 }

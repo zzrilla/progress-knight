@@ -11,9 +11,12 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.progressknight.R
 import com.progressknight.game.CoinTier
 
 @Immutable
@@ -110,18 +113,51 @@ private val LightScheme = lightColorScheme(
     error = Color(0xFFD63B3B),
 )
 
-/** Tabular figures keep ticking numbers from jittering sideways. */
+/** Tabular figures keep ticking numbers from jittering sideways (Plex digits are tabular already). */
 val Numeric = TextStyle(fontFeatureSettings = "tnum")
+
+val PlexSans = FontFamily(
+    Font(R.font.ibm_plex_sans_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_sans_bold, FontWeight.Bold),
+)
+
+val PlexSerif = FontFamily(
+    Font(R.font.ibm_plex_serif_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_serif_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.ibm_plex_serif_semibold, FontWeight.SemiBold),
+)
+
+val PlexMono = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
+)
+
+/** Serif for headings and story text. */
+val DisplayFont = PlexSerif
+
+private fun TextStyle.plex() = copy(fontFamily = PlexSans)
 
 private val AppTypography = Typography().run {
     copy(
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelSmall = labelSmall.copy(letterSpacing = 0.8.sp, fontWeight = FontWeight.Medium),
+        displayLarge = displayLarge.copy(fontFamily = PlexSerif),
+        displayMedium = displayMedium.copy(fontFamily = PlexSerif),
+        displaySmall = displaySmall.copy(fontFamily = PlexSerif),
+        headlineLarge = headlineLarge.copy(fontFamily = PlexSerif, fontWeight = FontWeight.SemiBold),
+        headlineMedium = headlineMedium.copy(fontFamily = PlexSerif, fontWeight = FontWeight.SemiBold),
+        headlineSmall = headlineSmall.copy(fontFamily = PlexSerif, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        titleLarge = titleLarge.plex(),
+        titleMedium = titleMedium.plex().copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = titleSmall.plex().copy(fontWeight = FontWeight.SemiBold),
+        bodyLarge = bodyLarge.plex(),
+        bodyMedium = bodyMedium.plex(),
+        bodySmall = bodySmall.plex(),
+        labelLarge = labelLarge.plex().copy(fontWeight = FontWeight.Medium),
+        labelMedium = labelMedium.plex().copy(fontWeight = FontWeight.Medium),
+        labelSmall = labelSmall.plex().copy(letterSpacing = 0.8.sp, fontWeight = FontWeight.Medium),
     )
 }
-
-val DisplayFont = FontFamily.Serif
 
 @Composable
 fun ProgressKnightTheme(mode: ThemeMode, content: @Composable () -> Unit) {

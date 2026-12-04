@@ -77,7 +77,7 @@ fun SettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Keep screen awake", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "The game only runs while it is on screen.",
+                        "Handy for watching your progress tick by.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -144,6 +144,7 @@ fun SettingsScreen(
                         onValueChange = { text = it },
                         placeholder = { Text("Paste save string") },
                         maxLines = 4,
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = PlexMono),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
