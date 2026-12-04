@@ -77,7 +77,7 @@ fun SettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Keep screen awake", style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "Handy for watching your progress tick by.",
+                        "The game only runs while it is on screen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -81,9 +81,6 @@ class Game {
     private var autoLearnTarget: Skill? = null
     private var tickCount = 0L
 
-    /** Frames covered by the current tick (1 while playing; more when catching up offline). */
-    private var frames = 1
-
     // ---------------------------------------------------------------- effects
 
     private fun skill(name: String) = skills.getValue(name)
@@ -165,7 +162,7 @@ class Game {
         return GameContent.BASE_GAME_SPEED * warp
     }
 
-    private fun applySpeed(value: Double) = value * gameSpeed() * frames / GameContent.UPDATES_PER_SECOND
+    private fun applySpeed(value: Double) = value * gameSpeed() / GameContent.UPDATES_PER_SECOND
 
     // ----------------------------------------------------------- requirements
 
@@ -190,17 +187,10 @@ class Game {
 
     // ------------------------------------------------------------------- loop
 
-    /**
-     * Advances the game by [frames] frames of 1/[GameContent.UPDATES_PER_SECOND] s each.
-     * Normal play uses 1 (identical to the web version); offline catch-up uses bigger steps.
-     */
-    fun tick(frames: Int = 1) {
-        require(frames >= 1)
-        this.frames = frames
+    fun tick() {
         days += applySpeed(1.0)
         if (autoPromote) doAutoPromote()
-        // Re-pick the auto-learn skill once per second of game time, like the web version.
-        if (tickCount % GameContent.UPDATES_PER_SECOND < frames) autoLearnTarget = pickAutoLearnSkill()
+        if (tickCount % GameContent.UPDATES_PER_SECOND == 0L) autoLearnTarget = pickAutoLearnSkill()
         if (autoLearn) autoLearnTarget?.let { currentSkill = it }
 
         currentJob.gainXp(applySpeed(xpGain(currentJob)))
@@ -211,8 +201,7 @@ class Game {
         if (coins < 0) goBankrupt()
 
         refreshRequirements()
-        tickCount += frames
-        this.frames = 1
+        tickCount++
     }
 
     private fun goBankrupt() {
