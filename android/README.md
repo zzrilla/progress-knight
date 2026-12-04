@@ -32,11 +32,31 @@ cd android
 ./gradlew testDebugUnitTest    # engine tests
 ```
 
-The release build (`./gradlew assembleRelease`) is minified and signed with the debug key so it
-installs directly; configure your own signing key before publishing to a store.
-
 Every push builds both APKs in GitHub Actions (the **Android** workflow); download them from the
 run's artifacts.
+
+## Releases
+
+Signed APKs are published as [GitHub Releases](../../../releases). The release key must stay the
+same forever: Android refuses to install an update signed with a different key. Keep a backup
+of `progress-knight-release.jks` and its passwords somewhere safe.
+
+To let CI sign and publish releases, add these repository secrets
+(Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | `base64 -w0 progress-knight-release.jks` |
+| `RELEASE_STORE_PASSWORD` | keystore password |
+| `RELEASE_KEY_ALIAS` | `progressknight` |
+| `RELEASE_KEY_PASSWORD` | key password |
+
+Then either push a tag (`git tag v1.0.1 && git push origin v1.0.1`) or run the **Android**
+workflow manually with a version number. Bump the version for every release.
+
+For local release builds, put the same values in an untracked `android/keystore.properties`
+(`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without a key, `assembleRelease` falls
+back to the debug key, which is fine for testing but not for publishing.
 
 ## Layout
 
