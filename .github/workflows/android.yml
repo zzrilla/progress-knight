@@ -1,0 +1,56 @@
+name: Android
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml", "js/**", "index.html"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      # Runs the same scripted playthrough through the original web game and the Kotlin
+      # port, and fails if they disagree.
+      - name: Parity with the web version
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1
+          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps chromium
+          PARITY_OUT="$RUNNER_TEMP/kotlin.txt" ./gradlew --no-daemon testDebugUnitTest --tests '*GameTest*' --rerun
+          NODE_PATH="$RUNNER_TEMP/pw/node_modules" node scripts/parity.js > "$RUNNER_TEMP/js.txt"
+          diff "$RUNNER_TEMP/js.txt" "$RUNNER_TEMP/kotlin.txt"
+
+      - name: Build APKs
+        run: >
+          ./gradlew --no-daemon assembleDebug assembleRelease
+          -PversionCode=$(( $(git rev-list --count HEAD) ))
+          -PversionName=1.0.${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: progress-knight-apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/debug/app-debug.apk
