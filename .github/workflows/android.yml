@@ -82,13 +82,46 @@ jobs:
           echo "::warning::Not publishing: add the RELEASE_* secrets to sign releases (see android/README.md)."
           echo "PUBLISH=false" >> "$GITHUB_ENV"
 
-      - name: Decode signing keystore
+      # Tolerates copy/paste noise in the secrets: "NAME=" prefixes (as in passwords.txt),
+      # spaces, line breaks and quotes. Then checks the key before the build starts.
+      - name: Decode and check signing keystore
         if: env.RELEASE_KEYSTORE_BASE64 != ''
         run: |
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d ' \r\n"' | base64 --decode > "$RUNNER_TEMP/release.jks"
-          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          clean() { local v="${1#*_PASSWORD=}"; v="${v#RELEASE_KEY_ALIAS=}"; printf '%s' "$v" | tr -d ' \t\r\n"'"'"; }
+          STORE_PW=$(clean "$RELEASE_STORE_PASSWORD")
+          KEY_PW=$(clean "$RELEASE_KEY_PASSWORD")
+          ALIAS=$(clean "$RELEASE_KEY_ALIAS")
+          echo "::add-mask::$STORE_PW"
+          echo "::add-mask::$KEY_PW"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | sed '/^-----/d; s/^RELEASE_KEYSTORE_BASE64=//' | tr -d ' \t\r\n"' \
+            | base64 --decode > "$RUNNER_TEMP/release.jks" || {
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not valid base64: paste the whole of keystore.base64.txt again."
+            exit 1
+          }
+          SIZE=$(stat -c %s "$RUNNER_TEMP/release.jks")
+          echo "Keystore: $SIZE bytes, sha256 $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-16)"
+          echo "Password lengths: store ${#STORE_PW}, key ${#KEY_PW}; alias '${ALIAS}'"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PW" > /dev/null 2>&1 || {
+            echo "::error::Can't open the keystore. Either RELEASE_STORE_PASSWORD is wrong (paste only the text after '=' in passwords.txt) or RELEASE_KEYSTORE_BASE64 was cut off (the decoded keystore should be 4296 bytes, here $SIZE)."
+            exit 1
+          }
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$STORE_PW" -alias "$ALIAS" > /dev/null 2>&1 || {
+            echo "::error::No key called '$ALIAS' in the keystore: set RELEASE_KEY_ALIAS to progressknight."
+            exit 1
+          }
+          {
+            echo "SIGN_STORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "SIGN_STORE_PASSWORD=$STORE_PW"
+            echo "SIGN_KEY_PASSWORD=$KEY_PW"
+            echo "SIGN_KEY_ALIAS=$ALIAS"
+          } >> "$GITHUB_ENV"
 
       - name: Build APKs
+        env:
+          RELEASE_STORE_FILE: ${{ env.SIGN_STORE_FILE }}
+          RELEASE_STORE_PASSWORD: ${{ env.SIGN_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ env.SIGN_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ env.SIGN_KEY_ALIAS }}
         run: >
           ./gradlew --no-daemon assembleDebug assembleRelease
           -PversionCode=$VERSION_CODE
