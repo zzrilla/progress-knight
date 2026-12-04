@@ -155,7 +155,7 @@ private fun TaskCard(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            XpBar(row.progress, color, active = row.selected)
+            XpBar(row.progress, color, active = row.selected, level = row.level, key = row.name)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 val meta = MaterialTheme.typography.bodySmall

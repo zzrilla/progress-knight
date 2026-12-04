@@ -22,6 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.first
+import kotlin.math.floor
+import kotlin.math.min
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +53,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.progressknight.game.coinParts
 
-/** Rounded progress bar with a soft gradient fill and a bright leading edge. */
+/**
+ * Rounded progress bar with a soft gradient fill and a bright leading edge.
+ *
+ * The game updates 20 times a second; the fill glides between updates at the display's frame
+ * rate (see [rememberGlide]). Level-ups run to the end and wrap around; a different [key]
+ * (another task) or a drop such as a rebirth snaps instantly.
+ */
 @Composable
 fun XpBar(
     progress: Float,
@@ -52,12 +67,16 @@ fun XpBar(
     modifier: Modifier = Modifier,
     height: Dp = 6.dp,
     active: Boolean = true,
+    level: Int = 0,
+    key: Any? = null,
 ) {
+    val shown = rememberGlide(progress.coerceIn(0f, 1f), level, key)
     val track = LocalAccents.current.track
     Canvas(modifier.fillMaxWidth().height(height)) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(track, cornerRadius = r)
-        val w = size.width * progress.coerceIn(0f, 1f)
+        // Read the animated value here so each frame only redraws, without recomposing.
+        val w = size.width * shown.floatValue.coerceIn(0f, 1f)
         if (w <= 0f) return@Canvas
         val start = if (active) color.copy(alpha = 0.55f) else color.copy(alpha = 0.25f)
         val end = if (active) color else color.copy(alpha = 0.45f)
@@ -75,6 +94,48 @@ fun XpBar(
         }
     }
 }
+
+/**
+ * Smoothly displayed progress. Works on level + progress as one continuous number so that a
+ * level-up is simply motion past the end of the bar. Each new value sets a constant speed that
+ * would reach it in [GLIDE_MS]; that is twice the 50 ms between game updates, so
+ * the fill never stops and waits between updates. The frame loop sleeps once the value settles.
+ */
+@Composable
+private fun rememberGlide(progress: Float, level: Int, key: Any?): MutableFloatState {
+    val target by rememberUpdatedState(level + progress.toDouble())
+    val targetProgress by rememberUpdatedState(progress)
+    val shown = remember(key) { mutableFloatStateOf(progress) }
+    LaunchedEffect(key) {
+        var pos = target
+        var aimed = pos
+        var speed = 0.0
+        var lastFrame = 0L
+        while (true) {
+            if (pos == target) {
+                shown.floatValue = targetProgress
+                snapshotFlow { target }.first { it != pos }
+                lastFrame = 0L
+            }
+            withFrameNanos { now ->
+                val t = target
+                if (t != aimed) {
+                    if (t < pos) pos = t              // rebirth or other drop: snap
+                    if (t - pos > 1) pos = t - 1      // several levels at once: wrap only once
+                    aimed = t
+                    speed = (t - pos) / GLIDE_MS
+                }
+                val dt = if (lastFrame == 0L) 16.0 else min((now - lastFrame) / 1e6, 50.0)
+                lastFrame = now
+                pos = min(aimed, pos + speed * dt)
+                shown.floatValue = if (pos >= aimed) targetProgress else (pos - floor(pos)).toFloat()
+            }
+        }
+    }
+    return shown
+}
+
+private const val GLIDE_MS = 100.0
 
 @Composable
 fun coinString(coins: Double): AnnotatedString {

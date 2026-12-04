@@ -203,7 +203,7 @@ private fun CurrentTask(label: String, row: TaskRow, modifier: Modifier) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        XpBar(row.progress, color, height = 6.dp)
+        XpBar(row.progress, color, height = 6.dp, level = row.level, key = row.name)
         Spacer(Modifier.height(4.dp))
         Text(
             label.uppercase(),
