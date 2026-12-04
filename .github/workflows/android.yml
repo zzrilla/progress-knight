@@ -10,8 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Publish a GitHub Release with this version (e.g. 1.0.1). Leave empty for a test build."
-        required: false
+        description: "Version to publish as a GitHub Release, e.g. 1.0.0"
+        required: true
+        type: string
 
 permissions:
   contents: write
